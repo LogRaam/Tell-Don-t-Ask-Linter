@@ -1,0 +1,98 @@
+{
+  "name": "tda-analyzer",
+  "displayName": "Tell Don't Ask Analyzer",
+  "description": "Identify TDA violations in your codebase, visualize sequences, and see refactoring suggestions inline.",
+  "version": "0.1.0",
+  "publisher": "logRaam",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": ["Linters", "Other", "Education"],
+  "keywords": ["tda", "tell don't ask", "oop", "refactoring", "code quality", "architecture"],
+  "activationEvents": [
+    "onCommand:tda-analyzer.analyzeCurrentFile",
+    "onCommand:tda-analyzer.analyzeSelected",
+    "onCommand:tda-analyzer.openAnalyzer",
+    "onCommand:tda-analyzer.clearDiagnostics"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "tda-analyzer.analyzeCurrentFile",
+        "title": "TDA: Analyze Current File",
+        "category": "TDA"
+      },
+      {
+        "command": "tda-analyzer.analyzeSelected",
+        "title": "TDA: Analyze Selected Files/Folder",
+        "category": "TDA"
+      },
+      {
+        "command": "tda-analyzer.openAnalyzer",
+        "title": "TDA: Open Analyzer Panel",
+        "category": "TDA"
+      },
+      {
+        "command": "tda-analyzer.clearDiagnostics",
+        "title": "TDA: Clear All Diagnostics",
+        "category": "TDA"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "tda-analyzer.analyzeSelected",
+          "group": "7_modification@1",
+          "when": "explorerResourceIsFolder || resourceExtname =~ /\\.(cs|java|py|ts|js|go|cpp|h|rb|php|swift|kt|rs|c)$/"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "tda-analyzer.analyzeCurrentFile",
+          "group": "1_modification@1",
+          "when": "resourceExtname =~ /\\.(cs|java|py|ts|js|go|cpp|h|rb|php|swift|kt|rs|c)$/"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "TDA Analyzer",
+      "properties": {
+        "tdaAnalyzer.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "Anthropic API key (sk-ant-...). Required for analysis. Get one at console.anthropic.com.",
+          "markdownDescription": "Anthropic API key (`sk-ant-...`). Required for analysis. Get one at [console.anthropic.com](https://console.anthropic.com/settings/keys)."
+        },
+        "tdaAnalyzer.maxColumns": {
+          "type": "number",
+          "default": 5,
+          "minimum": 3,
+          "maximum": 6,
+          "description": "Max participants per sequence diagram (3=synthetic, 6=exhaustive)."
+        },
+        "tdaAnalyzer.model": {
+          "type": "string",
+          "default": "claude-sonnet-4-20250514",
+          "enum": [
+            "claude-sonnet-4-20250514",
+            "claude-opus-4-20250514",
+            "claude-3-5-sonnet-20241022"
+          ],
+          "description": "Claude model to use for analysis."
+        },
+        "tdaAnalyzer.customRules": {
+          "type": "string",
+          "default": "",
+          "description": "Custom exclusion rules (e.g., 'Adapters in /Decoupling are exempt from TDA scoring').",
+          "editPresentation": "multilineText"
+        }
+      }
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lograam/tda-analyzer-vscode"
+  },
+  "license": "MIT"
+}

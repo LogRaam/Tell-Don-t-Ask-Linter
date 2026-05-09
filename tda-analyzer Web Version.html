@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Analyseur Tell Don't Ask</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,sans-serif;background:#0f0f0f;color:#e8e6df;min-height:100vh;padding:24px 16px 60px}
+h1{font-size:20px;font-weight:500;margin-bottom:4px}
+.sub{font-size:13px;color:#888;margin-bottom:18px;line-height:1.5}
+
+.apikey-bar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#111;border:1px solid #222;border-radius:10px;margin-bottom:6px}
+.apikey-bar label{font-size:12px;color:#555;white-space:nowrap}
+.apikey-bar input{flex:1;background:#0a0a0a;border:1px solid #2a2a2a;color:#ccc;border-radius:6px;padding:6px 10px;font-size:12px;font-family:'Courier New',monospace;outline:none}
+.apikey-bar input:focus{border-color:#1D9E75}
+.apikey-bar input::placeholder{color:#2a2a2a}
+.key-status{font-size:11px;white-space:nowrap;padding:3px 9px;border-radius:4px}
+.key-status.widget{color:#9FE1CB;background:#081a12;border:1px solid #0a5c38}
+.key-status.standalone{color:#FAC775;background:#1a1408;border:1px solid #7a5a08}
+.key-status.empty{color:#444;background:#1a1a1a;border:1px solid #222}
+.mode-hint{font-size:11px;color:#333;margin-bottom:16px;line-height:1.6;padding:0 2px}
+.mode-hint a{color:#3a3a3a;text-decoration:underline}
+
+.input-zone{border:1.5px dashed #2a2a2a;border-radius:12px;padding:20px;margin-bottom:10px;transition:border-color .2s}
+.input-zone.drag-over{border-color:#1D9E75;background:#0a1a12}
+.drop-label{font-size:13px;color:#555;text-align:center;margin-bottom:14px;line-height:1.7}
+.drop-label span{color:#1D9E75}
+.drop-label small{color:#2a2a2a;font-size:11px}
+.file-list{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.file-tag{display:flex;align-items:center;gap:8px;padding:7px 12px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:8px;font-size:12px}
+.file-tag .fname{flex:1;color:#ccc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-tag .fsize{color:#555;font-size:11px;white-space:nowrap}
+.file-tag .fdel{color:#555;cursor:pointer;padding:0 4px;font-size:14px;line-height:1;border:none;background:none;font-family:inherit}
+.file-tag .fdel:hover{color:#E24B4A}
+.file-empty{font-size:12px;color:#2a2a2a;text-align:center;padding:6px 0}
+.tabs{display:flex;border-bottom:1px solid #222;flex-wrap:wrap}
+.tab{padding:8px 16px;font-size:12px;color:#555;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s}
+.tab.active{color:#e8e6df;border-bottom-color:#1D9E75}
+.tab:hover:not(.active){color:#aaa}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+textarea{width:100%;padding:14px;resize:vertical;outline:none;border:1px solid #222;border-top:none;background:#111;color:#e8e6df;font-family:'Courier New',monospace;font-size:12px;line-height:1.65;display:block;border-radius:0 0 10px 10px}
+textarea:focus{border-color:#333}
+
+.controls-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.btn{border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;padding:10px 22px;transition:all .15s;font-family:inherit}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn-primary{background:#0F6E56;color:#fff}
+.btn-primary:hover:not(:disabled){background:#1D9E75}
+.btn-ghost{background:transparent;border:1px solid #333;color:#aaa}
+.btn-ghost:hover:not(:disabled){background:#1a1a1a;border-color:#555}
+.btn-upload{background:transparent;border:1px solid #2a2a2a;color:#888;position:relative;overflow:hidden}
+.btn-upload:hover{border-color:#444;color:#ccc}
+.btn-upload input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+
+.col-setting{display:flex;align-items:center;gap:8px;margin-left:auto;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:8px;padding:6px 12px}
+.col-setting label{font-size:12px;color:#555;white-space:nowrap}
+.col-setting select{background:#111;border:1px solid #333;color:#ccc;border-radius:6px;padding:3px 8px;font-size:12px;font-family:inherit;cursor:pointer;outline:none}
+.col-tip{font-size:11px;color:#2a2a2a;margin-top:6px;text-align:right}
+
+.context-bar{display:flex;align-items:center;gap:6px;font-size:11px;color:#444;margin-top:8px}
+.context-dot{width:6px;height:6px;border-radius:50%;background:#1D9E75;flex-shrink:0}
+.context-dot.empty{background:#2a2a2a}
+
+.error-box{margin-top:14px;padding:12px 16px;border-radius:8px;background:#1a0808;border:1px solid #7a1f1f;color:#f09595;font-size:12px;line-height:1.5}
+.loading{display:flex;align-items:center;gap:10px;padding:20px 0;color:#555;font-size:13px}
+.spinner{width:18px;height:18px;border:2px solid #2a2a2a;border-top-color:#1D9E75;border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.results{margin-top:24px}
+.results-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.btn-export{background:transparent;border:1px solid #2a2a2a;color:#888;font-size:12px;padding:7px 14px;display:flex;align-items:center;gap:6px}
+.btn-export:hover{border-color:#444;color:#ccc;background:#1a1a1a}
+
+.files-used{font-size:11px;color:#333;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ftag{background:#1a1a1a;border:1px solid #2a2a2a;padding:1px 8px;border-radius:4px;color:#444}
+.summary{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#1a1a1a;border-radius:8px;margin-bottom:14px;font-size:12px;flex-wrap:wrap;color:#666}
+.summary strong{color:#e8e6df}
+.legend{display:flex;gap:5px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+.chip{font-size:11px;padding:2px 9px;border-radius:4px;white-space:nowrap;border:1px solid transparent}
+.hint{font-size:11px;color:#444;margin-left:4px}
+
+/* Root causes section */
+.section-title{font-size:13px;font-weight:500;color:#aaa;margin:24px 0 10px;letter-spacing:.3px;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.section-title:first-child{margin-top:0}
+.section-title-divider{flex:1;height:1px;background:#222}
+.root-cause{border:1.5px solid #4a3470;background:#16101e;border-radius:10px;padding:14px 16px;margin-bottom:10px}
+.root-cause-title{font-size:14px;font-weight:500;color:#c8b4e8;margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rc-count{font-size:11px;background:#2d1f4a;color:#a994d3;padding:1px 8px;border-radius:4px;font-weight:400}
+.root-cause-desc{font-size:12px;color:#b8a8d0;line-height:1.6;margin-bottom:10px}
+.rc-affected{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.rc-class{font-size:11px;background:#2d1f4a;color:#c8b4e8;padding:2px 8px;border-radius:4px;font-family:'Courier New',monospace}
+.rc-strategy{font-size:12px;color:#aaa;border-left:2px solid #6b5099;padding-left:10px;line-height:1.6;background:#0e0916;padding:8px 10px;border-radius:0 6px 6px 0}
+.rc-strategy strong{color:#c8b4e8;font-weight:500}
+
+/* Card */
+.card{border-radius:10px;margin-bottom:12px;overflow:hidden;border-width:1.5px;border-style:solid}
+.card-header{padding:12px 16px;cursor:pointer;display:flex;align-items:flex-start;gap:10px;user-select:none}
+.rank{font-size:11px;opacity:.4;min-width:18px;padding-top:2px}
+.card-name{font-weight:500;font-size:13px}
+.card-domain{font-size:11px;opacity:.6;margin-top:2px}
+.score-row{display:flex;align-items:center;gap:6px;margin-top:6px}
+.score-bar-bg{width:90px;height:3px;background:rgba(255,255,255,.1);border-radius:2px}
+.score-bar{height:100%;border-radius:2px}
+.score-num{font-size:11px;opacity:.65}
+.score-lbl{font-size:11px;font-weight:500;padding:1px 7px;border-radius:4px;background:rgba(255,255,255,.07)}
+.tog{font-size:11px;opacity:.3;padding-top:2px}
+.card-body{padding:14px 16px 16px;border-top:1px solid rgba(255,255,255,.05);background:#111}
+
+/* Violation with refactor */
+.violation-block{margin-bottom:12px;border-left:2px solid #E24B4A;padding-left:10px}
+.violation-desc{font-size:12px;color:#bbb;line-height:1.55;margin-bottom:6px}
+.refactor-toggle{font-size:11px;color:#666;cursor:pointer;background:none;border:none;padding:2px 0;font-family:inherit;display:inline-flex;align-items:center;gap:4px}
+.refactor-toggle:hover{color:#1D9E75}
+.refactor-toggle .arr{transition:transform .15s;display:inline-block}
+.refactor-toggle.open .arr{transform:rotate(90deg)}
+.refactor-content{display:none;margin-top:8px;padding:0;background:#0a0a0a;border-radius:6px;overflow:hidden;border:1px solid #1a1a1a}
+.refactor-content.open{display:block}
+.code-side{padding:8px 12px}
+.code-side+.code-side{border-top:1px solid #1a1a1a}
+.code-label{font-size:10px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;font-weight:500}
+.code-label.before{color:#c43030}
+.code-label.after{color:#1D9E75}
+.code-block{font-family:'Courier New',monospace;font-size:11px;color:#ccc;white-space:pre;overflow-x:auto;line-height:1.5;margin:0}
+.code-explanation{font-size:11px;color:#777;line-height:1.5;margin-top:8px;padding:8px 12px;background:#0a0a0a;border:1px solid #1a1a1a;border-radius:6px;font-style:italic}
+
+.diagram-wrap{margin-top:12px}
+</style>
+</head>
+<body>
+<div style="max-width:920px;margin:0 auto">
+  <h1>Analyseur Tell Don't Ask</h1>
+  <p class="sub">Charge des fichiers source → Claude identifie les root causes structurelles, les séquences classées, et propose des refactorings.</p>
+
+  <div class="apikey-bar">
+    <label for="apiKey">Clé API Anthropic</label>
+    <input type="password" id="apiKey" placeholder="Optionnel en mode widget Claude.ai — requis en standalone (sk-ant-…)" autocomplete="off" spellcheck="false"/>
+    <span class="key-status widget" id="keyStatus">mode widget</span>
+  </div>
+  <p class="mode-hint" id="modeHint">
+    ✦ <strong style="color:#555">Mode widget</strong> — clé injectée par Claude.ai, aucune configuration requise.<br>
+    ✦ <strong style="color:#555">Mode standalone</strong> — entre ta clé <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a> pour utiliser hors de Claude.ai.
+  </p>
+
+  <div class="input-zone" id="dropZone">
+    <div class="drop-label">Glisse des fichiers ici<br><span>ou utilise "+ Ajouter fichiers"</span><br><small>.cs · .java · .py · .ts · .js · .go · .cpp · .h · .rb · .php</small></div>
+    <div class="file-list" id="fileList"><div class="file-empty" id="fileEmpty">Aucun fichier chargé</div></div>
+    <div class="tabs">
+      <div class="tab active" data-tab="paste">Coller du code</div>
+      <div class="tab" data-tab="context">Contexte métier</div>
+      <div class="tab" data-tab="rules">Règles d'exclusion</div>
+    </div>
+    <div class="tab-panel active" id="tab-paste">
+      <textarea id="pasteCode" style="min-height:140px" placeholder="Code additionnel (optionnel si des fichiers sont chargés)…"></textarea>
+    </div>
+    <div class="tab-panel" id="tab-context">
+      <textarea id="contextNote" style="min-height:90px" placeholder="Décris le domaine, les contraintes architecturales, les classes clés…"></textarea>
+    </div>
+    <div class="tab-panel" id="tab-rules">
+      <textarea id="customRules" style="min-height:90px" placeholder="Règles d'exclusion contextuelles. Exemples :&#10;- Les classes dans /Adapters peuvent faire Ask sur les API tierces&#10;- Les contrôleurs MVC sont exemptés du critère TDA&#10;- Les wrappers DTO sont des objets de transport, ne pas pénaliser leurs getters"></textarea>
+    </div>
+  </div>
+
+  <div class="context-bar">
+    <div class="context-dot empty" id="ctxDot"></div>
+    <span id="ctxLabel">Aucun fichier · aucun code</span>
+  </div>
+
+  <div class="controls-row">
+    <button class="btn btn-primary" id="btnAnalyze" disabled>Analyser</button>
+    <button class="btn btn-upload">
+      <input type="file" id="fileInput" multiple accept=".cs,.java,.py,.ts,.js,.go,.cpp,.h,.rb,.php,.swift,.kt,.rs,.c"/>
+      + Ajouter fichiers
+    </button>
+    <button class="btn btn-ghost" id="btnExample">Exemple Java</button>
+    <button class="btn btn-ghost" id="btnClear" style="display:none">↺ Vider</button>
+    <div class="col-setting">
+      <label for="maxCols">Colonnes</label>
+      <select id="maxCols">
+        <option value="3">3 — synthétique</option>
+        <option value="4">4 — standard</option>
+        <option value="5" selected>5 — détaillé</option>
+        <option value="6">6 — exhaustif</option>
+      </select>
+    </div>
+  </div>
+  <div class="col-tip" id="colTip">5 participants max · séquences inter-classes prioritaires</div>
+
+  <div id="errorBox" class="error-box" style="display:none"></div>
+  <div id="loading" class="loading" style="display:none"><div class="spinner"></div><span id="loadMsg">Envoi du contexte…</span></div>
+  <div id="results" class="results" style="display:none"></div>
+</div>
+
+<script>
+const MAX_CHARS=85000;
+let lastResult=null;
+let lastFileNames=[];
+
+const EXAMPLE=`// E-commerce domain (Java)
+class OrderService {
+    public void processOrder(Order order) {
+        if (order.getStatus() == OrderStatus.PENDING) {
+            if (order.getCustomer().getLoyaltyPoints() > 1000) {
+                order.setDiscount(0.10);
+            }
+            BigDecimal total = BigDecimal.ZERO;
+            for (OrderItem item : order.getItems()) {
+                total = total.add(item.getPrice().multiply(item.getQuantity()));
+            }
+            PaymentResult r = paymentGateway.charge(
+                order.getCustomer().getPaymentMethod(), total);
+            if (r.isSuccessful()) order.setStatus(OrderStatus.PAID);
+        }
+    }
+    public void shipOrder(Order order, TrackingNumber t) { order.markAsShipped(t); }
+}
+class Order {
+    public void applyLoyaltyDiscount() {
+        if (customer.isEligibleForDiscount()) this.discount = BigDecimal.valueOf(0.10);
+    }
+    public void markAsShipped(TrackingNumber t) {
+        if (status != OrderStatus.PAID) throw new IllegalStateException();
+        this.status = OrderStatus.SHIPPED;
+        customer.notifyShipment(t);
+    }
+}
+class Customer {
+    public boolean isEligibleForDiscount() { return loyaltyPoints > 1000; }
+    public void notifyShipment(TrackingNumber t) { emailService.send(this, t); }
+}`;
+
+function buildSys(maxCols, customRules){
+const rulesBlock = customRules ? `\n[USER EXCLUSION RULES — apply these when scoring]\n${customRules}\n` : '';
+return `You are an expert in OOP and Tell Don't Ask (TDA). Multi-file input separated by "=== filename ===" markers. Analyze as a unified codebase.
+${rulesBlock}
+Return ONLY valid JSON (no markdown, no backticks):
+{
+  "language":"str",
+  "domain_summary":"str",
+  "root_causes":[
+    {
+      "title":"Short structural pattern name",
+      "description":"Why this is a structural design problem",
+      "affected_classes":["A","B"],
+      "violation_count":N,
+      "fix_strategy":"Concrete approach to fix at structural level"
+    }
+  ],
+  "sequences":[
+    {
+      "name":"str",
+      "domain":"str",
+      "tda_score":0,
+      "violations":[
+        {
+          "description":"What's wrong here",
+          "code_before":"// Brief snippet showing the violation (5-12 lines)",
+          "code_after":"// Refactored version following TDA",
+          "explanation":"Why the after is better"
+        }
+      ],
+      "participants":["A","B"],
+      "messages":[{"from":"A","to":"B","label":"method()","type":"query|command|return|internal","is_violation":false}]
+    }
+  ]
+}
+
+ROOT CAUSES (1-3 max):
+Look for STRUCTURAL patterns that explain MULTIPLE violations across the codebase:
+- "Anemic domain object" — class exposes state via predicates/getters, inviting Ask from all callers
+- "Misplaced dispatch" — caller branches on type/state, logic should be polymorphic
+- "Leaky abstraction" — wrapper exposes internal state instead of intent-based methods
+- "Procedural service" — service holds logic that should belong to domain entities
+Each root_cause should explain a recurring pattern, not a single incident.
+
+CRITICAL — RETURN ARROWS:
+Every "query" message MUST be immediately followed by a "return" message back to caller.
+This creates the zig-zag making TDA violations visible.
+
+CORRECT pattern:
+  {"from":"A","to":"B","label":"getStatus()","type":"query","is_violation":true},
+  {"from":"B","to":"A","label":": value","type":"return","is_violation":false},
+  {"from":"A","to":"C","label":"doX()","type":"command","is_violation":false}
+
+REFACTORING SNIPPETS:
+For each violation, provide concrete before/after code in the source language.
+- Keep snippets focused (5-12 lines), showing the change
+- Preserve real method/class names from the codebase
+- The "after" should demonstrate the TDA fix
+
+TDA scoring 0-10: 0-2=severe Ask, 3-5=mixed, 6-7=mostly Tell, 8-10=pure Tell.
+
+Message types: query=getter/predicate, command=Tell command, return=value back(dashed), internal=self-loop.
+is_violation=true only when query result drives caller logic.
+
+Rules: max ${maxCols} participants per sequence (names<=12 chars, labels<=18 chars), 3-6 sequences, prioritize cross-file interactions, include score range from severe to compliant.`;
+}
+
+const CFG=s=>s<=2?{l:"Violation grave",bg:"#1a0808",bd:"#7a1f1f",tx:"#f09595",br:"#E24B4A"}:s<=4?{l:"Violation modérée",bg:"#1a1408",bd:"#7a5a08",tx:"#FAC775",br:"#EF9F27"}:s<=6?{l:"Acceptable",bg:"#0e1a08",bd:"#3d6010",tx:"#C0DD97",br:"#639922"}:s<=8?{l:"Conforme",bg:"#081a12",bd:"#0a5c38",tx:"#9FE1CB",br:"#1D9E75"}:{l:"Exemplaire",bg:"#051410",bd:"#085041",tx:"#9FE1CB",br:"#0F6E56"};
+
+const CX=[[340],[170,510],[130,340,550],[100,260,420,580],[70,205,340,475,610],[55,167,279,391,503,615]];
+const BW=[130,120,110,100,90,80];
+
+function makeDiagram(seq,uid){
+  const maxN=parseInt(document.getElementById('maxCols').value,10);
+  const parts=(seq.participants||[]).slice(0,maxN);
+  const msgs=seq.messages||[];
+  const N=Math.max(1,Math.min(maxN,parts.length));
+  const cols=CX[N-1]||CX[CX.length-1],bw=BW[N-1]||BW[BW.length-1];
+  const ci={};parts.forEach((p,i)=>{ci[p]=i;});
+  const cx=n=>{const i=ci[n];return(i!==undefined&&i<cols.length)?cols[i]:cols[0];};
+  const MS=78,MG=52,H=MS+msgs.length*MG+28;
+  const ns='http://www.w3.org/2000/svg';
+  const el=(tag,attrs,style)=>{const e=document.createElementNS(ns,tag);if(attrs)Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(style)e.style.cssText=style;return e;};
+  const svg=el('svg',{width:'100%',viewBox:`0 0 680 ${H}`},'display:block');
+  const defs=el('defs');
+  const mkr=el('marker',{id:'m'+uid,viewBox:'0 0 10 10',refX:'8',refY:'5',markerWidth:'6',markerHeight:'6',orient:'auto-start-reverse'});
+  mkr.appendChild(el('path',{d:'M2 1L8 5L2 9',fill:'none',stroke:'context-stroke','stroke-width':'1.5','stroke-linecap':'round','stroke-linejoin':'round'}));
+  defs.appendChild(mkr);svg.appendChild(defs);
+  parts.forEach((p,i)=>{
+    svg.appendChild(el('rect',{x:cols[i]-bw/2,y:'8',width:bw,height:'34',rx:'6',fill:'#1e1e1e',stroke:'#333','stroke-width':'.5'}));
+    const t=el('text',{x:cols[i],y:'25','text-anchor':'middle','dominant-baseline':'central'},'font-size:11px;font-weight:500;fill:#ccc');
+    t.textContent=p.length>12?p.slice(0,11)+'…':p;svg.appendChild(t);
+    svg.appendChild(el('line',{x1:cols[i],y1:'42',x2:cols[i],y2:H-6,stroke:'#252525','stroke-width':'.5','stroke-dasharray':'4 4'}));
+  });
+  msgs.forEach((msg,idx)=>{
+    const y=MS+idx*MG,fx=cx(msg.from),tx2=cx(msg.to);
+    const isR=msg.type==='return',isSelf=msg.type==='internal'||msg.from===msg.to,isV=!!msg.is_violation;
+    const ac=isV?'#E24B4A':isR?'#3a3a3a':'#1D9E75',lc=isV?'#c43030':isR?'#444':'#0a5c38';
+    const mid='url(#m'+uid+')',g=el('g');
+    if(isSelf){
+      const sr=Math.min(fx+bw/2+28,662);
+      const path=el('path',{d:`M${fx} ${y} L${sr} ${y} L${sr} ${y+24} L${fx+3} ${y+24}`,fill:'none',stroke:ac,'stroke-width':'1','marker-end':mid});
+      if(isR)path.setAttribute('stroke-dasharray','5 3');
+      g.appendChild(path);
+      const t=el('text',{x:sr+4,y:y+14},'font-size:10px;fill:'+lc);t.textContent=msg.label;g.appendChild(t);
+    }else{
+      const dir=tx2>fx?1:-1,x1=fx+dir*4,x2=tx2-dir*6,mx=(x1+x2)/2;
+      if(isV)g.appendChild(el('circle',{cx:fx,cy:y,r:'3.5',fill:'#E24B4A',opacity:'.85'}));
+      const lt=el('text',{x:mx,y:y-7,'text-anchor':'middle'},'font-size:10px;font-weight:'+(isV?500:400)+';fill:'+lc);
+      lt.textContent=msg.label;g.appendChild(lt);
+      const ln=el('line',{x1,y1:y,x2,y2:y,stroke:ac,'stroke-width':isV?'1.5':'1','marker-end':mid});
+      if(isR)ln.setAttribute('stroke-dasharray','5 3');g.appendChild(ln);
+    }
+    svg.appendChild(g);
+  });
+  return svg;
+}
+
+function makeViolationBlock(v, vidx, sidx){
+  const wrapper=document.createElement('div');wrapper.className='violation-block';
+  const desc=document.createElement('div');desc.className='violation-desc';
+  desc.textContent = typeof v === 'string' ? v : (v.description || '');
+  wrapper.appendChild(desc);
+  if (typeof v === 'object' && (v.code_before || v.code_after)){
+    const tg=document.createElement('button');tg.className='refactor-toggle';
+    tg.innerHTML='<span class="arr">▶</span> Voir refactoring';
+    const content=document.createElement('div');content.className='refactor-content';
+    if(v.code_before){
+      const cb=document.createElement('div');cb.className='code-side';
+      cb.innerHTML='<div class="code-label before">❌ AVANT — Ask pattern</div>';
+      const pre=document.createElement('pre');pre.className='code-block';pre.textContent=v.code_before;
+      cb.appendChild(pre);content.appendChild(cb);
+    }
+    if(v.code_after){
+      const ca=document.createElement('div');ca.className='code-side';
+      ca.innerHTML='<div class="code-label after">✓ APRÈS — Tell pattern</div>';
+      const pre=document.createElement('pre');pre.className='code-block';pre.textContent=v.code_after;
+      ca.appendChild(pre);content.appendChild(ca);
+    }
+    if(v.explanation){
+      const exp=document.createElement('div');exp.className='code-explanation';exp.textContent=v.explanation;
+      content.appendChild(exp);
+    }
+    tg.addEventListener('click',()=>{
+      const isOpen=content.classList.toggle('open');
+      tg.classList.toggle('open',isOpen);
+      tg.querySelector('.arr').textContent=isOpen?'▶':'▶';
+    });
+    wrapper.appendChild(tg);wrapper.appendChild(content);
+  }
+  return wrapper;
+}
+
+function makeRootCause(rc){
+  const card=document.createElement('div');card.className='root-cause';
+  const title=document.createElement('div');title.className='root-cause-title';
+  title.innerHTML=`<span>${rc.title}</span>` + (rc.violation_count?`<span class="rc-count">${rc.violation_count} violation${rc.violation_count>1?'s':''}</span>`:'');
+  card.appendChild(title);
+  if(rc.description){
+    const desc=document.createElement('div');desc.className='root-cause-desc';desc.textContent=rc.description;card.appendChild(desc);
+  }
+  if(rc.affected_classes && rc.affected_classes.length){
+    const aff=document.createElement('div');aff.className='rc-affected';
+    rc.affected_classes.forEach(c=>{const s=document.createElement('span');s.className='rc-class';s.textContent=c;aff.appendChild(s);});
+    card.appendChild(aff);
+  }
+  if(rc.fix_strategy){
+    const fs=document.createElement('div');fs.className='rc-strategy';
+    fs.innerHTML='<strong>Stratégie : </strong>'+escapeHtml(rc.fix_strategy);
+    card.appendChild(fs);
+  }
+  return card;
+}
+
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function makeCard(seq,rank,sidx){
+  const c=CFG(seq.tda_score);
+  const card=document.createElement('div');card.className='card';card.style.cssText=`border-color:${c.bd}`;
+  const header=document.createElement('div');header.className='card-header';header.style.background=c.bg;
+  header.innerHTML=`<span class="rank" style="color:${c.tx}">#${rank}</span><div style="flex:1"><div class="card-name" style="color:${c.tx}">${seq.name}</div><div class="card-domain" style="color:${c.tx}">${seq.domain||''}</div><div class="score-row"><div class="score-bar-bg"><div class="score-bar" style="width:${seq.tda_score*10}%;background:${c.br}"></div></div><span class="score-num" style="color:${c.tx}">${seq.tda_score}/10</span><span class="score-lbl" style="color:${c.tx}">${c.l}</span></div></div><span class="tog" style="color:${c.tx}">▲</span>`;
+  const body=document.createElement('div');body.className='card-body';
+  (seq.violations||[]).forEach((v,vi)=>body.appendChild(makeViolationBlock(v,vi,sidx)));
+  const dw=document.createElement('div');dw.className='diagram-wrap';dw.appendChild(makeDiagram(seq,'s'+sidx));
+  body.appendChild(dw);
+  let open=true;
+  header.addEventListener('click',()=>{open=!open;body.style.display=open?'':'none';header.querySelector('.tog').textContent=open?'▲':'▼';});
+  card.appendChild(header);card.appendChild(body);return card;
+}
+
+// Markdown export
+function exportMarkdown(){
+  if(!lastResult)return;
+  const r=lastResult;
+  const avg=(r.sequences.reduce((s,q)=>s+q.tda_score,0)/r.sequences.length).toFixed(1);
+  let md=`# Analyse Tell Don't Ask\n\n`;
+  md+=`**Langage :** ${r.language}\n\n`;
+  md+=`**Domaine :** ${r.domain_summary}\n\n`;
+  if(lastFileNames.length) md+=`**Fichiers analysés :** ${lastFileNames.join(', ')}\n\n`;
+  md+=`**Score moyen :** ${avg}/10 sur ${r.sequences.length} séquences\n\n---\n\n`;
+  if(r.root_causes && r.root_causes.length){
+    md+=`## Root causes structurelles\n\n`;
+    r.root_causes.forEach((rc,i)=>{
+      md+=`### ${i+1}. ${rc.title}`;
+      if(rc.violation_count) md+=` *(${rc.violation_count} violations)*`;
+      md+=`\n\n`;
+      if(rc.description) md+=`${rc.description}\n\n`;
+      if(rc.affected_classes && rc.affected_classes.length) md+=`**Classes touchées :** \`${rc.affected_classes.join('`, `')}\`\n\n`;
+      if(rc.fix_strategy) md+=`**Stratégie de correction :** ${rc.fix_strategy}\n\n`;
+    });
+    md+=`---\n\n`;
+  }
+  md+=`## Séquences (du pire au meilleur)\n\n`;
+  r.sequences.forEach((seq,i)=>{
+    const cfg=CFG(seq.tda_score);
+    md+=`### #${i+1} — ${seq.name} — ${seq.tda_score}/10 (${cfg.l})\n\n`;
+    if(seq.domain) md+=`*${seq.domain}*\n\n`;
+    md+=`**Participants :** ${(seq.participants||[]).join(' · ')}\n\n`;
+    if(seq.violations && seq.violations.length){
+      md+=`**Violations :**\n\n`;
+      seq.violations.forEach((v,vi)=>{
+        if(typeof v === 'string'){md+=`${vi+1}. ${v}\n\n`;return;}
+        md+=`${vi+1}. ${v.description}\n\n`;
+        if(v.code_before){md+=`   *Avant :*\n\n   \`\`\`\n${v.code_before.split('\n').map(l=>'   '+l).join('\n')}\n   \`\`\`\n\n`;}
+        if(v.code_after){md+=`   *Après :*\n\n   \`\`\`\n${v.code_after.split('\n').map(l=>'   '+l).join('\n')}\n   \`\`\`\n\n`;}
+        if(v.explanation){md+=`   > ${v.explanation}\n\n`;}
+      });
+    }
+    if(seq.messages && seq.messages.length){
+      md+=`**Diagramme de séquence :**\n\n\`\`\`\n`;
+      seq.messages.forEach(m=>{
+        const arrow=m.type==='return'?'<--':m.type==='internal'?'↺':'-->';
+        const mark=m.is_violation?' ❌':'';
+        md+=`${m.from} ${arrow} ${m.to}: ${m.label}${mark}\n`;
+      });
+      md+=`\`\`\`\n\n`;
+    }
+    md+=`---\n\n`;
+  });
+  md+=`*Généré par l'Analyseur Tell Don't Ask*\n`;
+  const blob=new Blob([md],{type:'text/markdown'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=`tda-analysis-${new Date().toISOString().slice(0,10)}.md`;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// Files
+const loadedFiles=[];
+const fmtSize=n=>n<1024?n+'B':n<1048576?(n/1024).toFixed(1)+'KB':(n/1048576).toFixed(1)+'MB';
+
+function renderFileList(){
+  const list=document.getElementById('fileList');
+  list.querySelectorAll('.file-tag').forEach(e=>e.remove());
+  document.getElementById('fileEmpty').style.display=loadedFiles.length?'none':'';
+  loadedFiles.forEach((f,i)=>{
+    const tag=document.createElement('div');tag.className='file-tag';
+    tag.innerHTML=`<span class="fname">${escapeHtml(f.name)}</span><span class="fsize">${fmtSize(f.content.length)}</span><button class="fdel">×</button>`;
+    tag.querySelector('.fdel').addEventListener('click',()=>{loadedFiles.splice(i,1);renderFileList();});
+    list.appendChild(tag);
+  });updateContext();
+}
+
+function updateContext(){
+  const paste=document.getElementById('pasteCode').value.trim();
+  const has=loadedFiles.length>0||paste.length>0;
+  const total=loadedFiles.reduce((s,f)=>s+f.content.length,0)+paste.length;
+  document.getElementById('ctxDot').className='context-dot'+(has?'':' empty');
+  document.getElementById('btnAnalyze').disabled=!has;
+  document.getElementById('btnClear').style.display=has?'':'none';
+  document.getElementById('ctxLabel').textContent=has?(loadedFiles.length?loadedFiles.length+' fichier'+(loadedFiles.length>1?'s':'')+(paste?' + code collé':''):'code collé')+` · ${(total/1000).toFixed(1)}k car.`:'Aucun fichier · aucun code';
+}
+
+function updateKeyStatus(){
+  const v=document.getElementById('apiKey').value.trim();
+  const st=document.getElementById('keyStatus');
+  const hint=document.getElementById('modeHint');
+  if(!v){
+    st.className='key-status widget';st.textContent='mode widget';
+    hint.innerHTML='✦ <strong style="color:#555">Mode widget</strong> — clé injectée par Claude.ai, aucune configuration requise.<br>✦ <strong style="color:#555">Mode standalone</strong> — entre ta clé <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a> pour utiliser hors de Claude.ai.';
+  }else if(v.startsWith('sk-ant-')){
+    st.className='key-status standalone';st.textContent='mode standalone';
+    hint.innerHTML='✦ <strong style="color:#666">Mode standalone</strong> actif — clé configurée, appels directs à api.anthropic.com.';
+  }else{
+    st.className='key-status empty';st.textContent='clé invalide';
+    hint.innerHTML='⚠ La clé doit commencer par <code style="color:#888">sk-ant-</code>';
+  }
+}
+
+function buildPayload(){
+  const parts=[];
+  const ctx=document.getElementById('contextNote').value.trim();
+  if(ctx)parts.push(`[CONTEXTE MÉTIER]\n${ctx}\n`);
+  loadedFiles.forEach(f=>parts.push(`=== ${f.name} ===\n${f.content}`));
+  const paste=document.getElementById('pasteCode').value.trim();
+  if(paste)parts.push(`=== (code collé) ===\n${paste}`);
+  let p=parts.join('\n\n');
+  if(p.length>MAX_CHARS)p=p.slice(0,MAX_CHARS)+'\n\n[... tronqué]';
+  return p;
+}
+
+function buildHeaders(apiKey){
+  const h={'Content-Type':'application/json'};
+  if(apiKey){h['x-api-key']=apiKey;h['anthropic-version']='2023-06-01';h['anthropic-dangerous-allow-browser']='true';}
+  return h;
+}
+
+async function analyze(){
+  const apiKey=document.getElementById('apiKey').value.trim();
+  if(apiKey&&!apiKey.startsWith('sk-ant-')){
+    const eb=document.getElementById('errorBox');eb.textContent='Clé API invalide — elle doit commencer par sk-ant-';eb.style.display='block';return;
+  }
+  const payload=buildPayload();
+  if(!payload.trim())return;
+  const maxCols=parseInt(document.getElementById('maxCols').value,10);
+  const customRules=document.getElementById('customRules').value.trim();
+
+  document.getElementById('errorBox').style.display='none';
+  document.getElementById('results').style.display='none';
+  document.getElementById('loading').style.display='flex';
+  document.getElementById('btnAnalyze').disabled=true;
+
+  const steps=['Envoi du contexte…','Identification des séquences…','Détection des root causes…','Génération des refactorings…','Construction des diagrammes…'];
+  let si=0;const lmEl=document.getElementById('loadMsg');
+  const timer=setInterval(()=>{lmEl.textContent=steps[Math.min(++si,steps.length-1)];},4000);
+
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:buildHeaders(apiKey),
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:8000,system:buildSys(maxCols,customRules),messages:[{role:'user',content:'Analyze this codebase:\n\n'+payload}]})
+    });
+    if(!r.ok){
+      const err=await r.json().catch(()=>({error:{message:r.statusText}}));
+      const msg=err?.error?.message||r.statusText;
+      if(r.status===401)throw new Error('Clé API invalide ou expirée.');
+      if(r.status===429)throw new Error('Limite de taux atteinte — réessaie dans quelques secondes.');
+      throw new Error(`Erreur API (${r.status}) : ${msg}`);
+    }
+    const d=await r.json();
+    const raw=(d.content||[]).map(b=>b.text||'').join('');
+    const p=JSON.parse(raw.replace(/```json\n?|```\n?/g,'').trim());
+    p.sequences=(p.sequences||[]).sort((a,b)=>a.tda_score-b.tda_score);
+    lastResult=p;lastFileNames=loadedFiles.map(f=>f.name);
+    renderResults(p);
+  }catch(e){
+    const eb=document.getElementById('errorBox');eb.textContent='Erreur : '+e.message;eb.style.display='block';
+  }finally{
+    clearInterval(timer);
+    document.getElementById('loading').style.display='none';
+    document.getElementById('btnAnalyze').disabled=false;
+    lmEl.textContent='Envoi du contexte…';
+  }
+}
+
+function renderResults(p){
+  const avg=(p.sequences.reduce((s,q)=>s+q.tda_score,0)/p.sequences.length).toFixed(1);
+  const res=document.getElementById('results');res.innerHTML='';
+
+  // Header with export button
+  const hdr=document.createElement('div');hdr.className='results-header';
+  const title=document.createElement('div');title.style.cssText='font-size:14px;color:#aaa;font-weight:500';
+  title.textContent='Résultats de l\'analyse';
+  const exportBtn=document.createElement('button');exportBtn.className='btn btn-export';
+  exportBtn.innerHTML='⬇ Exporter en Markdown';
+  exportBtn.addEventListener('click',exportMarkdown);
+  hdr.appendChild(title);hdr.appendChild(exportBtn);
+  res.appendChild(hdr);
+
+  if(loadedFiles.length){
+    const fh=document.createElement('div');fh.className='files-used';
+    fh.innerHTML='<span>Analysés :</span>';
+    loadedFiles.forEach(f=>{const s=document.createElement('span');s.className='ftag';s.textContent=f.name;fh.appendChild(s);});
+    res.appendChild(fh);
+  }
+  const sum=document.createElement('div');sum.className='summary';
+  sum.innerHTML=`<strong>${escapeHtml(p.language)}</strong><span style="opacity:.3">·</span><span>${escapeHtml(p.domain_summary)}</span><span style="opacity:.3">·</span><span>${p.sequences.length} séquences · score moyen <strong style="color:#e8e6df">${avg}/10</strong></span>`;
+  res.appendChild(sum);
+
+  // Root causes
+  if(p.root_causes && p.root_causes.length){
+    const t=document.createElement('div');t.className='section-title';
+    t.innerHTML='<span>Root causes structurelles</span><span class="section-title-divider"></span>';
+    res.appendChild(t);
+    p.root_causes.forEach(rc=>res.appendChild(makeRootCause(rc)));
+  }
+
+  // Sequences
+  const t2=document.createElement('div');t2.className='section-title';
+  t2.innerHTML='<span>Séquences classées</span><span class="section-title-divider"></span>';
+  res.appendChild(t2);
+
+  const leg=document.createElement('div');leg.className='legend';
+  [{s:1,l:'Violation grave'},{s:4,l:'Violation modérée'},{s:6,l:'Acceptable'},{s:8,l:'Conforme'},{s:10,l:'Exemplaire'}].forEach(({s,l})=>{
+    const c=CFG(s);const chip=document.createElement('span');chip.className='chip';
+    chip.style.cssText=`background:${c.bg};border-color:${c.bd};color:${c.tx}`;chip.textContent=l;leg.appendChild(chip);
+  });
+  const hint=document.createElement('span');hint.className='hint';hint.textContent='● = Ask · ←-- retour';
+  leg.appendChild(hint);res.appendChild(leg);
+  p.sequences.forEach((seq,i)=>res.appendChild(makeCard(seq,i+1,i)));
+  res.style.display='block';
+}
+
+document.getElementById('apiKey').addEventListener('input',updateKeyStatus);
+document.getElementById('fileInput').addEventListener('change',e=>{addFiles(e.target.files);e.target.value='';});
+document.getElementById('pasteCode').addEventListener('input',updateContext);
+document.getElementById('btnAnalyze').addEventListener('click',analyze);
+document.getElementById('btnExample').addEventListener('click',()=>{document.getElementById('pasteCode').value=EXAMPLE;document.querySelector('.tab[data-tab="paste"]').click();updateContext();});
+document.getElementById('btnClear').addEventListener('click',()=>{loadedFiles.length=0;document.getElementById('pasteCode').value='';document.getElementById('contextNote').value='';document.getElementById('customRules').value='';document.getElementById('results').style.display='none';lastResult=null;renderFileList();});
+document.querySelectorAll('.tab').forEach(tab=>{tab.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));tab.classList.add('active');document.getElementById('tab-'+tab.dataset.tab).classList.add('active');});});
+document.getElementById('maxCols').addEventListener('change',function(){const tips={3:'3 participants · vue synthétique',4:'4 participants · standard',5:'5 participants · séquences inter-classes détaillées',6:'6 participants · analyse exhaustive'};document.getElementById('colTip').textContent=tips[this.value]||'';});
+const dz=document.getElementById('dropZone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag-over');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag-over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag-over');addFiles(e.dataTransfer.files);});
+
+function addFiles(fl){
+  const readers=[];
+  Array.from(fl).forEach(file=>{
+    if(loadedFiles.find(f=>f.name===file.name))return;
+    readers.push(new Promise(res=>{const fr=new FileReader();fr.onload=e=>{loadedFiles.push({name:file.name,content:e.target.result});res();};fr.readAsText(file);}));
+  });
+  Promise.all(readers).then(()=>renderFileList());
+}
+</script>
+</body>
+</html>

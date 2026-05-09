@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>TDA Analyzer</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--vscode-font-family,system-ui);background:var(--vscode-editor-background,#fff);color:var(--vscode-foreground,#1a1a1a);min-height:100vh;padding:18px 16px 60px}
+h1{font-size:18px;font-weight:500;margin-bottom:4px;color:var(--vscode-foreground)}
+.sub{font-size:12px;color:var(--vscode-descriptionForeground,#666);margin-bottom:16px;line-height:1.5}
+.banner{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--vscode-inputValidation-infoBackground,#e8f4ff);border:1px solid var(--vscode-inputValidation-infoBorder,#007acc);border-radius:6px;margin-bottom:14px;font-size:11px;color:var(--vscode-foreground)}
+.banner .dot{width:6px;height:6px;border-radius:50%;background:#1D9E75;flex-shrink:0}
+.banner-warn{background:var(--vscode-inputValidation-warningBackground,#fff8e1);border-color:var(--vscode-inputValidation-warningBorder,#b89500)}
+.banner-warn .dot{background:#EF9F27}
+.input-zone{border:1.5px dashed var(--vscode-panel-border,#ccc);border-radius:8px;padding:16px;margin-bottom:8px;transition:border-color .15s}
+.input-zone.drag-over{border-color:#007acc;background:var(--vscode-inputValidation-infoBackground,#e8f4ff)}
+.drop-label{text-align:center;font-size:12px;color:var(--vscode-descriptionForeground,#666);margin-bottom:12px;line-height:1.7}
+.drop-label .hl{color:#1D9E75}
+.drop-label small{color:var(--vscode-disabledForeground,#aaa);font-size:11px}
+.file-list{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.file-tag{display:flex;align-items:center;gap:8px;padding:6px 11px;background:var(--vscode-input-background,#f3f3f3);border:1px solid var(--vscode-panel-border,#ccc);border-radius:6px;font-size:12px}
+.file-tag .fname{flex:1;color:var(--vscode-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;font-size:12px}
+.file-tag .fname:hover{color:#1D9E75;text-decoration:underline}
+.file-tag .fsize{color:var(--vscode-descriptionForeground,#888);font-size:11px;white-space:nowrap}
+.file-tag .fdel{color:var(--vscode-descriptionForeground,#888);cursor:pointer;padding:0 4px;font-size:14px;line-height:1;border:none;background:none;font-family:inherit}
+.file-tag .fdel:hover{color:#c0392b}
+.file-empty{font-size:12px;color:var(--vscode-disabledForeground,#bbb);text-align:center;padding:6px 0}
+.tabs{display:flex;border-bottom:1px solid var(--vscode-panel-border,#ccc)}
+.tab{padding:7px 14px;font-size:12px;color:var(--vscode-descriptionForeground,#666);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s}
+.tab.active{color:var(--vscode-foreground);border-bottom-color:#1D9E75}
+.tab:hover:not(.active){color:var(--vscode-foreground)}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+textarea{width:100%;padding:10px 12px;resize:vertical;outline:none;border:1px solid var(--vscode-panel-border,#ccc);border-top:none;background:var(--vscode-input-background,#fff);color:var(--vscode-foreground);font-family:var(--vscode-editor-font-family,'Courier New',monospace);font-size:12px;line-height:1.6;display:block;border-radius:0 0 6px 6px}
+textarea:focus{border-color:#007acc}
+.controls-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid var(--vscode-button-border,#ccc);border-radius:4px;font-size:12px;font-weight:400;cursor:pointer;padding:6px 16px;font-family:inherit;background:var(--vscode-button-secondaryBackground,#f3f3f3);color:var(--vscode-button-secondaryForeground,#333);transition:all .1s}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-primary{background:var(--vscode-button-background,#007acc);color:var(--vscode-button-foreground,#fff);border-color:var(--vscode-button-background,#007acc)}
+.btn-primary:hover:not(:disabled){background:var(--vscode-button-hoverBackground,#006ab1)}
+.btn-ghost{background:transparent}
+.btn-ghost:hover:not(:disabled){background:var(--vscode-toolbar-hoverBackground,rgba(0,0,0,.1))}
+.col-setting{display:flex;align-items:center;gap:6px;margin-left:auto}
+.col-setting label{font-size:12px;color:var(--vscode-descriptionForeground);white-space:nowrap}
+.col-setting select{background:var(--vscode-input-background,#fff);border:1px solid var(--vscode-panel-border,#ccc);color:var(--vscode-foreground);border-radius:4px;padding:3px 6px;font-size:12px;font-family:inherit;cursor:pointer;outline:none}
+.context-bar{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--vscode-descriptionForeground,#888);margin-top:8px}
+.dot-status{width:6px;height:6px;border-radius:50%;background:#1D9E75;flex-shrink:0}
+.dot-status.empty{background:var(--vscode-disabledForeground,#ccc)}
+.error-box{margin-top:12px;padding:10px 14px;border-radius:6px;background:var(--vscode-inputValidation-errorBackground,#feedf2);border:1px solid var(--vscode-inputValidation-errorBorder,#c0392b);color:var(--vscode-errorForeground,#c0392b);font-size:12px;line-height:1.5}
+.loading{display:flex;align-items:center;gap:10px;padding:14px 0;color:var(--vscode-descriptionForeground);font-size:12px}
+.spinner{width:14px;height:14px;border:2px solid var(--vscode-panel-border,#ccc);border-top-color:#1D9E75;border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.results{margin-top:20px}
+.results-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+
+/* SUMMARY — white card, high contrast */
+.summary{padding:12px 16px;background:var(--vscode-editor-background,#fff);border:1px solid var(--vscode-panel-border,#ccc);border-left:3px solid #007acc;border-radius:0 6px 6px 0;margin-bottom:16px;font-size:13px;color:var(--vscode-foreground);line-height:1.6}
+.summary .lang-badge{display:inline-block;font-size:11px;font-weight:500;background:var(--vscode-badge-background,#007acc);color:var(--vscode-badge-foreground,#fff);padding:2px 8px;border-radius:3px;margin-right:8px}
+.summary .meta{font-size:12px;color:var(--vscode-descriptionForeground,#666);margin-top:3px}
+.summary .score{font-weight:500;color:var(--vscode-foreground)}
+
+.section-title{font-size:11px;font-weight:500;color:var(--vscode-descriptionForeground);text-transform:uppercase;letter-spacing:.5px;margin:20px 0 8px;display:flex;align-items:center;gap:8px}
+.section-line{flex:1;height:1px;background:var(--vscode-panel-border,#ccc)}
+
+/* ROOT CAUSE */
+.root-cause{background:var(--vscode-editor-background,#fff);border:1px solid var(--vscode-panel-border,#ccc);border-left:3px solid #7F77DD;border-radius:0 6px 6px 0;padding:12px 14px;margin-bottom:8px}
+.root-cause-title{font-size:13px;font-weight:500;color:var(--vscode-foreground);margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rc-count{font-size:11px;background:#EEEDFE;color:#3C3489;padding:1px 7px;border-radius:3px;font-weight:400}
+.root-cause-desc{font-size:12px;color:var(--vscode-foreground);line-height:1.6;margin-bottom:8px;opacity:.85}
+.rc-affected{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.rc-class{font-size:11px;background:#EEEDFE;color:#3C3489;padding:2px 7px;border-radius:3px;font-family:var(--vscode-editor-font-family,monospace)}
+.rc-fix{font-size:12px;color:var(--vscode-foreground);line-height:1.6;padding:7px 10px;background:var(--vscode-input-background,#f3f3f3);border-radius:4px}
+.rc-fix strong{font-weight:500}
+
+/* SEQUENCE CARD */
+.card{border:1px solid var(--vscode-panel-border,#ccc);border-radius:6px;margin-bottom:8px;overflow:hidden}
+.card-header{padding:10px 14px;cursor:pointer;display:flex;align-items:flex-start;gap:10px;background:var(--vscode-input-background,#f8f8f8);border-bottom:1px solid var(--vscode-panel-border,#ccc)}
+.rank{font-size:11px;color:var(--vscode-descriptionForeground);min-width:18px;padding-top:2px;font-weight:500}
+.card-name{font-weight:500;font-size:13px;color:var(--vscode-foreground)}
+.card-domain{font-size:11px;color:var(--vscode-descriptionForeground);margin-top:2px}
+.score-row{display:flex;align-items:center;gap:6px;margin-top:5px}
+.score-bar-bg{width:80px;height:4px;background:var(--vscode-panel-border,#ccc);border-radius:2px;overflow:hidden}
+.score-bar{height:100%}
+.score-num{font-size:12px;color:var(--vscode-foreground);font-weight:500}
+.score-lbl{font-size:11px;font-weight:500;padding:2px 7px;border-radius:3px}
+.tog{font-size:11px;color:var(--vscode-descriptionForeground);padding-top:2px}
+.card-body{padding:12px 14px;background:var(--vscode-editor-background,#fff)}
+
+/* VIOLATION — red tinted, readable on light AND dark */
+.violation-block{margin-bottom:10px;padding:8px 12px;background:#FCEBEB;border-left:3px solid #E24B4A;border-radius:0 4px 4px 0}
+.violation-desc{font-size:12px;color:#501313;line-height:1.55;margin-bottom:4px}
+.violation-loc{font-size:11px;color:#791F1F;font-family:var(--vscode-editor-font-family,monospace);margin-bottom:4px;cursor:pointer}
+.violation-loc:hover{text-decoration:underline}
+.refactor-toggle{font-size:11px;color:#A32D2D;cursor:pointer;background:none;border:none;padding:2px 0;font-family:inherit;font-weight:500;display:inline-flex;align-items:center;gap:4px}
+.refactor-toggle:hover{text-decoration:underline}
+.refactor-toggle .arr{display:inline-block;transition:transform .15s}
+.refactor-toggle.open .arr{transform:rotate(90deg)}
+.refactor-content{display:none;margin-top:6px;border:1px solid var(--vscode-panel-border,#ccc);border-radius:4px;overflow:hidden;background:var(--vscode-editor-background,#fff)}
+.refactor-content.open{display:block}
+.code-side{padding:7px 11px;background:var(--vscode-editor-background,#fff)}
+.code-side+.code-side{border-top:1px solid var(--vscode-panel-border,#ccc)}
+.code-label{font-size:10px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;font-weight:500}
+.code-label.before{color:#c0392b}
+.code-label.after{color:#0F6E56}
+.code-block{font-family:var(--vscode-editor-font-family,monospace);font-size:11.5px;color:var(--vscode-foreground);white-space:pre;overflow-x:auto;line-height:1.55;margin:0;background:var(--vscode-input-background,#f5f5f5);padding:6px 8px;border-radius:3px}
+.code-explanation{font-size:11.5px;color:var(--vscode-descriptionForeground);font-style:italic;padding:7px 11px;border-top:1px solid var(--vscode-panel-border,#ccc);background:var(--vscode-input-background,#f8f8f8)}
+.diagram-wrap{margin-top:10px;padding:8px;background:var(--vscode-input-background,#f8f8f8);border:1px solid var(--vscode-panel-border,#ccc);border-radius:4px}
+</style>
+</head>
+<body>
+<h1>TDA Analyzer</h1>
+<p class="sub">Identifie les violations Tell Don't Ask, regroupe les root causes structurelles, propose des refactorings.</p>
+
+<div id="banner" class="banner"><span class="dot"></span><span id="bannerText">Connecté à VSCode</span></div>
+
+<div class="input-zone" id="dropZone">
+  <div class="drop-label">
+    Glisse des fichiers ici<br>
+    <span class="hl">ou clic-droit dans l'explorer → "TDA: Analyze..."</span><br>
+    <small>.cs · .java · .py · .ts · .js · .go · .cpp · .h · .rb · .php</small>
+  </div>
+  <div class="file-list" id="fileList"><div class="file-empty" id="fileEmpty">Aucun fichier chargé</div></div>
+  <div class="tabs">
+    <div class="tab active" data-tab="paste">Coller du code</div>
+    <div class="tab" data-tab="context">Contexte métier</div>
+    <div class="tab" data-tab="rules">Règles d'exclusion</div>
+  </div>
+  <div class="tab-panel active" id="tab-paste">
+    <textarea id="pasteCode" style="min-height:120px" placeholder="Code additionnel (optionnel)..."></textarea>
+  </div>
+  <div class="tab-panel" id="tab-context">
+    <textarea id="contextNote" style="min-height:80px" placeholder="Décris le domaine, contraintes architecturales, classes clés..."></textarea>
+  </div>
+  <div class="tab-panel" id="tab-rules">
+    <textarea id="customRules" style="min-height:80px" placeholder="Ex : Les wrappers d'API tierces dans /Decoupling sont exemptés du critère TDA"></textarea>
+  </div>
+</div>
+
+<div class="context-bar">
+  <div class="dot-status empty" id="ctxDot"></div>
+  <span id="ctxLabel">Aucun fichier · aucun code</span>
+</div>
+
+<div class="controls-row">
+  <button class="btn btn-primary" id="btnAnalyze" disabled>Analyser</button>
+  <button class="btn btn-ghost" id="btnClear" style="display:none">↺ Vider</button>
+  <div class="col-setting">
+    <label for="maxCols">Colonnes</label>
+    <select id="maxCols">
+      <option value="3">3 — synthétique</option>
+      <option value="4">4 — standard</option>
+      <option value="5" selected>5 — détaillé</option>
+      <option value="6">6 — exhaustif</option>
+    </select>
+  </div>
+  <span style="margin-left:8px;font-size:11px;color:var(--vscode-descriptionForeground)" id="cfgInfo">Modèle : —</span>
+</div>
+
+<div id="errorBox" class="error-box" style="display:none"></div>
+<div id="loading" class="loading" style="display:none"><div class="spinner"></div><span id="loadMsg">Envoi...</span></div>
+<div id="results" class="results" style="display:none"></div>
+
+<script>
+const vscode = acquireVsCodeApi();
+const MAX_CHARS=85000;
+let lastResult=null;
+let lastFileNames=[];
+let config={hasKey:false,maxColumns:5,model:'claude-sonnet-4-20250514',customRules:''};
+const loadedFiles=[];
+let analysisInProgress=false;
+
+vscode.postMessage({type:'requestConfig'});
+
+window.addEventListener('message', e => {
+  const msg = e.data;
+  if(msg.type==='config'){
+    config={...config,...msg};
+    document.getElementById('cfgInfo').textContent='Modèle : '+config.model.replace('claude-','').replace(/-\d{8}$/,'');
+    updateBanner();updateContext();
+  }
+  if(msg.type==='loadFiles'){
+    loadedFiles.length=0;msg.files.forEach(f=>loadedFiles.push(f));renderFileList();
+  }
+  if(msg.type==='analysisResult') handleResult(msg.raw);
+  if(msg.type==='analysisError') handleError(msg.message);
+});
+
+function updateBanner(){
+  const banner=document.getElementById('banner');
+  const text=document.getElementById('bannerText');
+  if(!config.hasKey){
+    banner.className='banner banner-warn';
+    text.textContent='Aucune clé API — Settings (Ctrl+,) → cherche "tda" pour la définir';
+  }else{
+    banner.className='banner';
+    text.textContent='Clé API configurée · '+(loadedFiles.length?loadedFiles.length+' fichier(s) prêt(s)':'prêt à recevoir des fichiers');
+  }
+}
+
+function buildSys(maxCols, customRules){
+  const r=customRules?'\n[USER EXCLUSION RULES]\n'+customRules+'\n':'';
+  return `You are an expert in OOP and Tell Don't Ask (TDA). Multi-file input with line numbers prefixed (format "N: code"). Files separated by "=== filename ===" markers.
+${r}
+Return ONLY valid JSON (no markdown, no backticks):
+{"language":"str","domain_summary":"str","root_causes":[{"title":"str","description":"str","affected_classes":["A"],"violation_count":N,"fix_strategy":"str"}],"sequences":[{"name":"str","domain":"str","tda_score":0,"violations":[{"description":"str","file":"filename.ext","line":N,"code_before":"// snippet","code_after":"// refactored","explanation":"str"}],"participants":["A","B"],"messages":[{"from":"A","to":"B","label":"method()","type":"query|command|return|internal","is_violation":false}]}]}
+
+CRITICAL — Return arrows: every "query" message MUST be followed immediately by a "return" message back to the caller. This creates the zig-zag making TDA violations visible.
+Root causes (1-3 max): structural patterns explaining MULTIPLE violations. Violations require "file" (exact filename) and "line" (from input prefixes).
+TDA scoring 0-10: 0-2=severe Ask, 3-5=mixed, 6-7=mostly Tell, 8-10=pure Tell.
+Rules: max ${maxCols} participants per sequence (names<=12 chars, labels<=18 chars), 3-6 sequences, prioritize cross-file interactions.`;
+}
+
+const SCFG=s=>s<=2?{l:"Violation grave",bg:"#FCEBEB",bd:"#E24B4A",tx:"#501313",br:"#E24B4A"}
+:s<=4?{l:"Violation modérée",bg:"#FAEEDA",bd:"#EF9F27",tx:"#412402",br:"#EF9F27"}
+:s<=6?{l:"Acceptable",bg:"#EAF3DE",bd:"#639922",tx:"#173404",br:"#97C459"}
+:s<=8?{l:"Conforme",bg:"#E1F5EE",bd:"#1D9E75",tx:"#04342C",br:"#1D9E75"}
+:{l:"Exemplaire",bg:"#E1F5EE",bd:"#0F6E56",tx:"#04342C",br:"#0F6E56"};
+
+const CX=[[340],[170,510],[130,340,550],[100,260,420,580],[70,205,340,475,610],[55,167,279,391,503,615]];
+const BW=[130,120,110,100,90,80];
+
+function makeDiagram(seq,uid){
+  const maxN=config.maxColumns;
+  const parts=(seq.participants||[]).slice(0,maxN);
+  const msgs=seq.messages||[];
+  const N=Math.max(1,Math.min(maxN,parts.length));
+  const cols=CX[N-1]||CX[CX.length-1],bw=BW[N-1]||BW[BW.length-1];
+  const ci={};parts.forEach((p,i)=>{ci[p]=i;});
+  const cx=n=>{const i=ci[n];return(i!==undefined&&i<cols.length)?cols[i]:cols[0];};
+  const MS=70,MG=50,H=MS+msgs.length*MG+24;
+  const ns='http://www.w3.org/2000/svg';
+  const el=(t,a,s)=>{const e=document.createElementNS(ns,t);if(a)Object.entries(a).forEach(([k,v])=>e.setAttribute(k,v));if(s)e.style.cssText=s;return e;};
+  const svg=el('svg',{width:'100%',viewBox:'0 0 680 '+H},'display:block');
+  const defs=el('defs');
+  const mk=el('marker',{id:'m'+uid,viewBox:'0 0 10 10',refX:'8',refY:'5',markerWidth:'6',markerHeight:'6',orient:'auto-start-reverse'});
+  mk.appendChild(el('path',{d:'M2 1L8 5L2 9',fill:'none',stroke:'context-stroke','stroke-width':'1.5','stroke-linecap':'round','stroke-linejoin':'round'}));
+  defs.appendChild(mk);svg.appendChild(defs);
+  parts.forEach((p,i)=>{
+    svg.appendChild(el('rect',{x:cols[i]-bw/2,y:'8',width:bw,height:'30',rx:'5',fill:'var(--vscode-editor-background,#fff)',stroke:'var(--vscode-foreground,#333)','stroke-width':'.8','stroke-opacity':'.4'}));
+    const t=el('text',{x:cols[i],y:'23','text-anchor':'middle','dominant-baseline':'central'},'font-size:12px;font-weight:500;fill:var(--vscode-foreground,#1a1a1a)');
+    t.textContent=p.length>12?p.slice(0,11)+'…':p;svg.appendChild(t);
+    svg.appendChild(el('line',{x1:cols[i],y1:'38',x2:cols[i],y2:H-6,stroke:'var(--vscode-foreground,#333)','stroke-width':'.5','stroke-opacity':'.2','stroke-dasharray':'4 4'}));
+  });
+  msgs.forEach((m,i)=>{
+    const y=MS+i*MG,fx=cx(m.from),tx2=cx(m.to);
+    const isR=m.type==='return',isSelf=m.type==='internal'||m.from===m.to,isV=!!m.is_violation;
+    const ac=isV?'#E24B4A':isR?'#999':'#1D9E75';
+    const lc=isV?'#A32D2D':isR?'#666':'#0F6E56';
+    const mid='url(#m'+uid+')',g=el('g');
+    if(isSelf){
+      const sr=Math.min(fx+bw/2+26,660);
+      const path=el('path',{d:'M'+fx+' '+y+' L'+sr+' '+y+' L'+sr+' '+(y+22)+' L'+(fx+3)+' '+(y+22),fill:'none',stroke:ac,'stroke-width':'1','marker-end':mid});
+      if(isR)path.setAttribute('stroke-dasharray','5 3');
+      g.appendChild(path);
+      const t=el('text',{x:sr+4,y:y+13},'font-size:11px;fill:'+lc);t.textContent=m.label;g.appendChild(t);
+    }else{
+      const dir=tx2>fx?1:-1,x1=fx+dir*4,x2=tx2-dir*6,mx=(x1+x2)/2;
+      if(isV)g.appendChild(el('circle',{cx:fx,cy:y,r:'4',fill:'#E24B4A'}));
+      const lt=el('text',{x:mx,y:y-6,'text-anchor':'middle'},'font-size:11px;font-weight:'+(isV?500:400)+';fill:'+lc);
+      lt.textContent=m.label;g.appendChild(lt);
+      const ln=el('line',{x1,y1:y,x2,y2:y,stroke:ac,'stroke-width':isV?'1.5':'1','marker-end':mid});
+      if(isR)ln.setAttribute('stroke-dasharray','5 3');g.appendChild(ln);
+    }
+    svg.appendChild(g);
+  });
+  return svg;
+}
+
+function escHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function makeViolationBlock(v){
+  const w=document.createElement('div');w.className='violation-block';
+  const d=document.createElement('div');d.className='violation-desc';d.textContent=typeof v==='string'?v:(v.description||'');w.appendChild(d);
+  if(typeof v==='object'&&v.file&&v.line){
+    const loc=document.createElement('div');loc.className='violation-loc';
+    loc.textContent='→ '+v.file+':'+v.line;loc.title='Cliquer pour naviguer à cette ligne';
+    loc.addEventListener('click',()=>vscode.postMessage({type:'jumpToFile',file:v.file,line:v.line}));
+    w.appendChild(loc);
+  }
+  if(typeof v==='object'&&(v.code_before||v.code_after)){
+    const tg=document.createElement('button');tg.className='refactor-toggle';
+    tg.innerHTML='<span class="arr">▶</span> Voir refactoring';
+    const c=document.createElement('div');c.className='refactor-content';
+    if(v.code_before){const s=document.createElement('div');s.className='code-side';s.innerHTML='<div class="code-label before">Avant — Ask</div>';const pre=document.createElement('pre');pre.className='code-block';pre.textContent=v.code_before;s.appendChild(pre);c.appendChild(s);}
+    if(v.code_after){const s=document.createElement('div');s.className='code-side';s.innerHTML='<div class="code-label after">Après — Tell</div>';const pre=document.createElement('pre');pre.className='code-block';pre.textContent=v.code_after;s.appendChild(pre);c.appendChild(s);}
+    if(v.explanation){const e=document.createElement('div');e.className='code-explanation';e.textContent=v.explanation;c.appendChild(e);}
+    tg.addEventListener('click',()=>{const open=c.classList.toggle('open');tg.classList.toggle('open',open);});
+    w.appendChild(tg);w.appendChild(c);
+  }
+  return w;
+}
+
+function makeRootCause(rc){
+  const card=document.createElement('div');card.className='root-cause';
+  const t=document.createElement('div');t.className='root-cause-title';
+  t.innerHTML='<span>'+escHtml(rc.title)+'</span>'+(rc.violation_count?'<span class="rc-count">'+rc.violation_count+' violation'+(rc.violation_count>1?'s':'')+'</span>':'');
+  card.appendChild(t);
+  if(rc.description){const d=document.createElement('div');d.className='root-cause-desc';d.textContent=rc.description;card.appendChild(d);}
+  if(rc.affected_classes&&rc.affected_classes.length){
+    const a=document.createElement('div');a.className='rc-affected';
+    rc.affected_classes.forEach(x=>{const s=document.createElement('span');s.className='rc-class';s.textContent=x;a.appendChild(s);});
+    card.appendChild(a);
+  }
+  if(rc.fix_strategy){const f=document.createElement('div');f.className='rc-fix';f.innerHTML='<strong>Stratégie : </strong>'+escHtml(rc.fix_strategy);card.appendChild(f);}
+  return card;
+}
+
+function makeCard(seq,rank,sidx){
+  const cf=SCFG(seq.tda_score);
+  const card=document.createElement('div');card.className='card';card.style.borderLeft='3px solid '+cf.bd;
+  const h=document.createElement('div');h.className='card-header';
+  h.innerHTML='<span class="rank">#'+rank+'</span><div style="flex:1"><div class="card-name">'+escHtml(seq.name)+'</div><div class="card-domain">'+escHtml(seq.domain||'')+'</div><div class="score-row"><div class="score-bar-bg"><div class="score-bar" style="width:'+(seq.tda_score*10)+'%;background:'+cf.br+'"></div></div><span class="score-num">'+seq.tda_score+'/10</span><span class="score-lbl" style="background:'+cf.bg+';color:'+cf.tx+'">'+cf.l+'</span></div></div><span class="tog">▲</span>';
+  const b=document.createElement('div');b.className='card-body';
+  (seq.violations||[]).forEach(v=>b.appendChild(makeViolationBlock(v)));
+  const dw=document.createElement('div');dw.className='diagram-wrap';dw.appendChild(makeDiagram(seq,'s'+sidx));b.appendChild(dw);
+  let open=true;
+  h.addEventListener('click',()=>{open=!open;b.style.display=open?'':'none';h.querySelector('.tog').textContent=open?'▲':'▼';});
+  card.appendChild(h);card.appendChild(b);return card;
+}
+
+function exportMarkdown(){
+  if(!lastResult)return;
+  const r=lastResult;
+  const avg=(r.sequences.reduce((s,q)=>s+q.tda_score,0)/r.sequences.length).toFixed(1);
+  let md='# Analyse Tell Don\'t Ask\n\n**Langage :** '+r.language+'\n\n**Domaine :** '+r.domain_summary+'\n\n';
+  if(lastFileNames.length)md+='**Fichiers :** '+lastFileNames.join(', ')+'\n\n';
+  md+='**Score moyen :** '+avg+'/10 sur '+r.sequences.length+' séquences\n\n---\n\n';
+  if(r.root_causes&&r.root_causes.length){
+    md+='## Root causes structurelles\n\n';
+    r.root_causes.forEach((rc,i)=>{
+      md+='### '+(i+1)+'. '+rc.title;
+      if(rc.violation_count)md+=' *('+rc.violation_count+' violations)*';
+      md+='\n\n';
+      if(rc.description)md+=rc.description+'\n\n';
+      if(rc.affected_classes)md+='**Classes :** `'+rc.affected_classes.join('`, `')+'`\n\n';
+      if(rc.fix_strategy)md+='**Stratégie :** '+rc.fix_strategy+'\n\n';
+    });
+    md+='---\n\n';
+  }
+  md+='## Séquences\n\n';
+  r.sequences.forEach((seq,i)=>{
+    const cf=SCFG(seq.tda_score);
+    md+='### #'+(i+1)+' — '+seq.name+' — '+seq.tda_score+'/10 ('+cf.l+')\n\n';
+    if(seq.domain)md+='*'+seq.domain+'*\n\n';
+    if(seq.violations){seq.violations.forEach((v,vi)=>{
+      if(typeof v==='string'){md+=(vi+1)+'. '+v+'\n\n';return;}
+      md+=(vi+1)+'. '+v.description;
+      if(v.file&&v.line)md+=' *('+v.file+':'+v.line+')*';
+      md+='\n\n';
+      if(v.code_before)md+='   *Avant :*\n\n   ```\n'+v.code_before.split('\n').map(l=>'   '+l).join('\n')+'\n   ```\n\n';
+      if(v.code_after)md+='   *Après :*\n\n   ```\n'+v.code_after.split('\n').map(l=>'   '+l).join('\n')+'\n   ```\n\n';
+      if(v.explanation)md+='   > '+v.explanation+'\n\n';
+    });}
+    if(seq.messages&&seq.messages.length){
+      md+='**Diagramme :**\n\n```\n';
+      seq.messages.forEach(m=>{const arrow=m.type==='return'?'<--':m.type==='internal'?'(self)':'-->';md+=m.from+' '+arrow+' '+m.to+': '+m.label+(m.is_violation?' [ASK]':'')+'\n';});
+      md+='```\n\n';
+    }
+    md+='---\n\n';
+  });
+  const blob=new Blob([md],{type:'text/markdown'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download='tda-analysis-'+new Date().toISOString().slice(0,10)+'.md';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+}
+
+const fmtSize=n=>n<1024?n+'B':n<1048576?(n/1024).toFixed(1)+'KB':(n/1048576).toFixed(1)+'MB';
+
+function renderFileList(){
+  const list=document.getElementById('fileList');
+  list.querySelectorAll('.file-tag').forEach(e=>e.remove());
+  document.getElementById('fileEmpty').style.display=loadedFiles.length?'none':'';
+  loadedFiles.forEach((f,i)=>{
+    const tag=document.createElement('div');tag.className='file-tag';
+    const fn=document.createElement('span');fn.className='fname';fn.textContent=f.name;fn.title='Cliquer pour ouvrir';
+    fn.addEventListener('click',()=>vscode.postMessage({type:'jumpToFile',file:f.name,line:1}));
+    const fs=document.createElement('span');fs.className='fsize';fs.textContent=fmtSize(f.content.length);
+    const fd=document.createElement('button');fd.className='fdel';fd.textContent='×';
+    fd.addEventListener('click',()=>{loadedFiles.splice(i,1);renderFileList();});
+    tag.appendChild(fn);tag.appendChild(fs);tag.appendChild(fd);list.appendChild(tag);
+  });
+  updateContext();updateBanner();
+}
+
+function updateContext(){
+  const paste=document.getElementById('pasteCode').value.trim();
+  const has=loadedFiles.length>0||paste.length>0;
+  const total=loadedFiles.reduce((s,f)=>s+f.content.length,0)+paste.length;
+  document.getElementById('ctxDot').className='dot-status'+(has?'':' empty');
+  document.getElementById('btnAnalyze').disabled=!has||!config.hasKey||analysisInProgress;
+  document.getElementById('btnClear').style.display=has?'':'none';
+  document.getElementById('ctxLabel').textContent=has?(loadedFiles.length?loadedFiles.length+' fichier'+(loadedFiles.length>1?'s':'')+(paste?' + code collé':''):'code collé')+' · '+(total/1000).toFixed(1)+'k car.':'Aucun fichier · aucun code';
+}
+
+function buildPayload(){
+  const parts=[];
+  const ctx=document.getElementById('contextNote').value.trim();
+  if(ctx)parts.push('[CONTEXTE MÉTIER]\n'+ctx+'\n');
+  loadedFiles.forEach(f=>{
+    const lined=f.content.split('\n').map((line,i)=>(i+1)+': '+line).join('\n');
+    parts.push('=== '+f.name+' ===\n'+lined);
+  });
+  const paste=document.getElementById('pasteCode').value.trim();
+  if(paste){
+    const lined=paste.split('\n').map((line,i)=>(i+1)+': '+line).join('\n');
+    parts.push('=== (code collé) ===\n'+lined);
+  }
+  let p=parts.join('\n\n');
+  if(p.length>MAX_CHARS)p=p.slice(0,MAX_CHARS)+'\n\n[... tronqué]';
+  return p;
+}
+
+function analyze(){
+  if(!config.hasKey){vscode.postMessage({type:'showError',message:'TDA: API key not configured. Open Settings (Ctrl+,) and set "tdaAnalyzer.apiKey".'});return;}
+  const payload=buildPayload();
+  if(!payload.trim())return;
+  analysisInProgress=true;
+  document.getElementById('errorBox').style.display='none';
+  document.getElementById('results').style.display='none';
+  document.getElementById('loading').style.display='flex';
+  updateContext();
+  const steps=['Envoi...','Identification des séquences...','Détection des root causes...','Génération des refactorings...','Construction des diagrammes...'];
+  let si=0;const lm=document.getElementById('loadMsg');
+  window._lmt=setInterval(()=>{lm.textContent=steps[Math.min(++si,steps.length-1)];},4000);
+  vscode.postMessage({type:'analyze',payload,model:config.model,system:buildSys(config.maxColumns,config.customRules||document.getElementById('customRules').value.trim()),maxTokens:8000});
+}
+
+function handleResult(raw){
+  if(window._lmt)clearInterval(window._lmt);
+  document.getElementById('loading').style.display='none';
+  analysisInProgress=false;
+  try{
+    const p=JSON.parse(raw.replace(/```json\n?|```\n?/g,'').trim());
+    p.sequences=(p.sequences||[]).sort((a,b)=>a.tda_score-b.tda_score);
+    lastResult=p;lastFileNames=loadedFiles.map(f=>f.name);
+    renderResults(p);
+    vscode.postMessage({type:'analysisComplete',result:p,files:loadedFiles.map(f=>({name:f.name,uri:f.uri,fsPath:f.fsPath}))});
+  }catch(e){handleError('Erreur de parsing : '+e.message);}
+  updateContext();
+  document.getElementById('loadMsg').textContent='Envoi...';
+}
+
+function handleError(message){
+  if(window._lmt)clearInterval(window._lmt);
+  document.getElementById('loading').style.display='none';
+  analysisInProgress=false;
+  const eb=document.getElementById('errorBox');eb.textContent='Erreur : '+message;eb.style.display='block';
+  updateContext();
+  document.getElementById('loadMsg').textContent='Envoi...';
+}
+
+function renderResults(p){
+  const avg=(p.sequences.reduce((s,q)=>s+q.tda_score,0)/p.sequences.length).toFixed(1);
+  const res=document.getElementById('results');res.innerHTML='';
+  const hdr=document.createElement('div');hdr.className='results-header';
+  const title=document.createElement('span');title.style.cssText='font-size:12px;color:var(--vscode-descriptionForeground);font-weight:500;text-transform:uppercase;letter-spacing:.5px';title.textContent='Résultats';
+  const eb=document.createElement('button');eb.className='btn btn-ghost';eb.style.fontSize='12px';eb.innerHTML='⬇ Markdown';eb.addEventListener('click',exportMarkdown);
+  hdr.appendChild(title);hdr.appendChild(eb);res.appendChild(hdr);
+  const sum=document.createElement('div');sum.className='summary';
+  sum.innerHTML='<span class="lang-badge">'+escHtml(p.language)+'</span><strong>'+escHtml(p.domain_summary)+'</strong><div class="meta">'+p.sequences.length+' séquences · score moyen <span class="score">'+avg+'/10</span></div>';
+  res.appendChild(sum);
+  if(p.root_causes&&p.root_causes.length){
+    const t=document.createElement('div');t.className='section-title';t.innerHTML='<span>Root causes structurelles</span><span class="section-line"></span>';res.appendChild(t);
+    p.root_causes.forEach(rc=>res.appendChild(makeRootCause(rc)));
+  }
+  const t2=document.createElement('div');t2.className='section-title';t2.innerHTML='<span>Séquences classées</span><span class="section-line"></span>';res.appendChild(t2);
+  p.sequences.forEach((seq,i)=>res.appendChild(makeCard(seq,i+1,i)));
+  res.style.display='block';
+}
+
+document.getElementById('pasteCode').addEventListener('input',updateContext);
+document.getElementById('btnAnalyze').addEventListener('click',analyze);
+document.getElementById('btnClear').addEventListener('click',()=>{
+  loadedFiles.length=0;document.getElementById('pasteCode').value='';document.getElementById('contextNote').value='';document.getElementById('customRules').value='';
+  document.getElementById('results').style.display='none';lastResult=null;renderFileList();
+});
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    tab.classList.add('active');document.getElementById('tab-'+tab.dataset.tab).classList.add('active');
+  });
+});
+const dz=document.getElementById('dropZone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag-over');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag-over'));
+dz.addEventListener('drop',async e=>{
+  e.preventDefault();dz.classList.remove('drag-over');
+  for(const file of e.dataTransfer.files){
+    if(loadedFiles.find(f=>f.name===file.name))continue;
+    const text=await file.text();loadedFiles.push({name:file.name,content:text,uri:null,fsPath:null});
+  }
+  renderFileList();
+});
+</script>
+</body>
+</html>
